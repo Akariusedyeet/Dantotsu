@@ -1,13 +1,12 @@
 name: Build APK and Notify Discord
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - "v*.*.*"
-    branches-ignore:
+    branches:
       - main
-      - l10n_dev_crowdin
-      - custom-download-location
     paths-ignore:
       - '**/README.md'
 
@@ -40,7 +39,7 @@ jobs:
 
     - name: Get Commits Since Last Run
       run: |
-        if [ -f last_sha.txt ]; then
+        if [ -f last_sha.txt ] && git cat-file -e "$(cat last_sha.txt)^{commit}" 2>/dev/null; then
           LAST_SHA=$(cat last_sha.txt)
         else
           LAST_SHA=$(git rev-list --max-parents=0 HEAD)
@@ -103,7 +102,7 @@ jobs:
           v1-${{ runner.os }}-gradle-
 
     - name: Decode Keystore File
-      if: ${{ github.repository == 'rebelonion/Dantotsu' }}
+      if: ${{ github.repository == 'Akariusedyeet/Dantotsu' }}
       env:
         KEYSTORE_FILE_B64: ${{ secrets.KEYSTORE_FILE }}
       run: echo "$KEYSTORE_FILE_B64" | base64 -d > "$GITHUB_WORKSPACE/key.keystore"
@@ -120,7 +119,7 @@ jobs:
         KEY_ALIAS_VAL: ${{ secrets.KEY_ALIAS }}
         KEY_PASSWORD_VAL: ${{ secrets.KEY_PASSWORD }}
       run: |
-        if [ "$GITHUB_REPO_VAL" == "rebelonion/Dantotsu" ]; then
+        if [ "$GITHUB_REPO_VAL" == "Akariusedyeet/Dantotsu" ]; then
           ./gradlew assembleGoogleAlpha \
             -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/key.keystore" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD_VAL" \
@@ -133,7 +132,7 @@ jobs:
     - name: Generate APK checksum
       if: ${{ env.SKIP_BUILD != 'true' }}
       run: |
-        APK_PATH="app/build/outputs/apk/google/alpha/app-google-alpha.apk"
+        APK_PATH="app/build/outputs/apk/google/alpha/app-google-universal-alpha.apk"
         if [ -f "$APK_PATH" ]; then
           CHECKSUM=$(sha256sum "$APK_PATH" | awk '{print $1}')
           echo "CHECKSUM=$CHECKSUM" >> $GITHUB_ENV
@@ -147,7 +146,7 @@ jobs:
           name: Dantotsu
           retention-days: 5
           compression-level: 9
-          path: "app/build/outputs/apk/google/alpha/app-google-alpha.apk"
+          path: "app/build/outputs/apk/google/alpha/*.apk"
 
     - name: Upload APK to Discord and Telegram
       if: ${{ github.repository == 'rebelonion/Dantotsu' }}
@@ -160,7 +159,7 @@ jobs:
         VERSION: ${{ env.VERSION }}
         CHECKSUM: ${{ env.CHECKSUM }}
         SKIP_BUILD: ${{ env.SKIP_BUILD }}
-        APK_PATH: "app/build/outputs/apk/google/alpha/app-google-alpha.apk"
+        APK_PATH: "app/build/outputs/apk/google/alpha/app-google-universal-alpha.apk"
         DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
         TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
 
